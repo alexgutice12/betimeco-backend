@@ -1,4 +1,5 @@
 const { body, param } = require("express-validator");
+const Imagen = require("../models/Imagen");
 const idValidator = [
   param("id")
     .isMongoId()
@@ -37,10 +38,18 @@ const productValidator = [
     .isLength({ max: 1000 })
     .bail()
     .custom(
-      (valor) =>
-        /^\/img\/[a-z\d-]+\.(jpg|png|webp)$/i.test(valor) ||
-        (/^https:\/\//i.test(valor) && URL.canParse(valor)),
+      async (valor, { req }) => {
+        if (/^\/api\/imagenes\/[a-f\d]{24}$/i.test(valor)) {
+          if (!await Imagen.exists({ _id: valor.split("/").pop(), usuario: req.user._id })) {
+            throw new Error("La fotografía no existe o no pertenece a tu cuenta");
+          }
+          return true;
+        }
+        if (/^\/img\/[a-z\d-]+\.(jpg|png|webp)$/i.test(valor) ||
+          (/^https:\/\//i.test(valor) && URL.canParse(valor))) return true;
+        throw new Error("Selecciona una fotografía o una dirección HTTPS válida");
+      },
     )
-    .withMessage("Usa una imagen de la colección o una dirección HTTPS válida"),
+    .withMessage("Selecciona una foto de tu cuenta, de la colección o una dirección HTTPS válida"),
 ];
 module.exports = { idValidator, productValidator };
